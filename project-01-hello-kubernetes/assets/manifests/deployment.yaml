@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-kubernetes
+  labels:
+    app: hello-kubernetes
+    version: v1
+spec:
+  # Number of pod replicas
+  replicas: 3
+  
+  # Selector to identify pods managed by this deployment
+  selector:
+    matchLabels:
+      app: hello-kubernetes
+  
+  # Strategy for rolling updates
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # Maximum number of pods that can be created over desired amount
+      maxUnavailable: 0  # Maximum number of pods that can be unavailable during update
+  
+  # Pod template
+  template:
+    metadata:
+      labels:
+        app: hello-kubernetes
+        version: v1
+    spec:
+      # Container specifications
+      containers:
+      - name: hello-app
+        # Using a public image from Docker Hub
+        # For custom image, replace with: registry.digitalocean.com/your-registry/hello-kubernetes:1.0
+        image: node:18-alpine
+        
+        # Command to run (since we're using generic Node image for simplicity)
+        # In production, you'd use a custom built image with the app baked in
+        command:
+          - sh
+          - -c
+          - |
+            cat > /app/server.js << 'EOF'
+            const http = require('http');
+            const os = require('os');
+            const server = http.createServer((req, res) => {
+              const response = {
+                message: 'Hello from Kubernetes!',
+                hostname: os.hostname(),
+                timestamp: new Date().toISOString(),
+                version: process.env.VERSION || '1.0',
+                path: req.url
+              };
+              res.writeHead(200, {'Content-Type': 'application/json'});
+              res.end(JSON.stringify(response, null, 2));
+              console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+            });
+            server.listen(3000, '0.0.0.0', () => {
+              console.log('Server running on port 3000');
+            });
+            EOF
+            node /app/server.js
+        
+        # Environment variables
+        env:
+        - name: VERSION
+          value: "1.0"
+        - name: PORT
+          value: "3000"
+        
+        # Container port
+        ports:
+        - name: http
+          containerPort: 3000
+          protocol: TCP
+        
+        # Resource requests and limits
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "100m"
+          limits:
+            memory: "128Mi"
+            cpu: "200m"
+        
+        # Liveness probe - checks if container is alive
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 3000
+          initialDelaySeconds: 10  # Wait before first check
+          periodSeconds: 10         # Check every 10 seconds
+          timeoutSeconds: 5         # Timeout for probe
+          failureThreshold: 3       # Restart after 3 failures
+        
+        # Readiness probe - checks if container is ready to serve traffic
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+      
+      # Restart policy
+      restartPolicy: Always
+      
+      # Grace period for pod termination
+      terminationGracePeriodSeconds: 30

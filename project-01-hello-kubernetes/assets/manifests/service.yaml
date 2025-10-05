@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-kubernetes
+  labels:
+    app: hello-kubernetes
+  annotations:
+    # DigitalOcean specific annotations
+    service.beta.kubernetes.io/do-loadbalancer-name: "hello-k8s-lb"
+    service.beta.kubernetes.io/do-loadbalancer-protocol: "http"
+    service.beta.kubernetes.io/do-loadbalancer-algorithm: "round_robin"
+    service.beta.kubernetes.io/do-loadbalancer-size-slug: "lb-small"
+spec:
+  # Service type - LoadBalancer creates external load balancer
+  type: LoadBalancer
+  
+  # Selector to route traffic to pods with matching labels
+  selector:
+    app: hello-kubernetes
+  
+  # Port configuration
+  ports:
+  - name: http
+    protocol: TCP
+    port: 80              # External port (LoadBalancer listens here)
+    targetPort: 3000      # Internal port (Pod port)
+  
+  # Session affinity (optional)
+  # sessionAffinity: ClientIP  # Uncomment to enable sticky sessions
+  
+  # External traffic policy
+  # Local preserves source IP but may cause uneven load distribution
+  # Cluster (default) provides even distribution but doesn't preserve source IP
+  externalTrafficPolicy: Cluster
